@@ -1,0 +1,330 @@
+
+// PED_FW_DownloadDlg.cpp : 实现文件
+//
+
+#include "stdafx.h"
+#include "PED_FW_Download.h"
+#include "PED_FW_DownloadDlg.h"
+#include "afxdialogex.h"
+#include "auto_g_serial.h"
+#include "command.h"
+
+
+#ifdef _DEBUG
+#define new DEBUG_NEW
+#endif
+
+
+// 用于应用程序“关于”菜单项的 CAboutDlg 对话框
+
+class CAboutDlg : public CDialogEx
+{
+public:
+	CAboutDlg();
+
+// 对话框数据
+	enum { IDD = IDD_ABOUTBOX };
+
+	protected:
+	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 支持
+
+// 实现
+protected:
+	DECLARE_MESSAGE_MAP()
+};
+
+CAboutDlg::CAboutDlg() : CDialogEx(CAboutDlg::IDD)
+{
+}
+
+void CAboutDlg::DoDataExchange(CDataExchange* pDX)
+{
+	CDialogEx::DoDataExchange(pDX);
+}
+
+BEGIN_MESSAGE_MAP(CAboutDlg, CDialogEx)
+END_MESSAGE_MAP()
+
+
+// CPED_FW_DownloadDlg 对话框
+
+
+
+CPED_FW_DownloadDlg::CPED_FW_DownloadDlg(CWnd* pParent /*=NULL*/)
+	: CDialogEx(CPED_FW_DownloadDlg::IDD, pParent)
+{
+	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
+}
+
+void CPED_FW_DownloadDlg::DoDataExchange(CDataExchange* pDX)
+{
+	CDialogEx::DoDataExchange(pDX);
+	DDX_Control(pDX, IDC_COMBO1, comport_set);
+	DDX_Control(pDX, IDC_COMBO2, baudrate_set);
+	DDX_Control(pDX, IDC_LIST1, cbox);
+}
+
+BEGIN_MESSAGE_MAP(CPED_FW_DownloadDlg, CDialogEx)
+	ON_WM_SYSCOMMAND()
+	ON_WM_PAINT()
+	ON_WM_QUERYDRAGICON()
+	ON_BN_CLICKED(IDC_BUTTON1, &CPED_FW_DownloadDlg::OnBnClickedButton1)
+	ON_BN_CLICKED(IDC_BUTTON2, &CPED_FW_DownloadDlg::OnBnClickedButton2)
+	ON_BN_CLICKED(IDC_BUTTON3, &CPED_FW_DownloadDlg::OnBnClickedButton3)
+	ON_BN_CLICKED(IDC_BUTTON4, &CPED_FW_DownloadDlg::OnBnClickedButton4)
+END_MESSAGE_MAP()
+
+
+// CPED_FW_DownloadDlg 消息处理程序
+
+BOOL CPED_FW_DownloadDlg::OnInitDialog()
+{
+	CDialogEx::OnInitDialog();
+
+	// 将“关于...”菜单项添加到系统菜单中。
+
+	// IDM_ABOUTBOX 必须在系统命令范围内。
+	ASSERT((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
+	ASSERT(IDM_ABOUTBOX < 0xF000);
+
+	CMenu* pSysMenu = GetSystemMenu(FALSE);
+	if (pSysMenu != NULL)
+	{
+		BOOL bNameValid;
+		CString strAboutMenu;
+		bNameValid = strAboutMenu.LoadString(IDS_ABOUTBOX);
+		ASSERT(bNameValid);
+		if (!strAboutMenu.IsEmpty())
+		{
+			pSysMenu->AppendMenu(MF_SEPARATOR);
+			pSysMenu->AppendMenu(MF_STRING, IDM_ABOUTBOX, strAboutMenu);
+		}
+	}
+
+	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
+	//  执行此操作
+	SetIcon(m_hIcon, TRUE);			// 设置大图标
+	SetIcon(m_hIcon, FALSE);		// 设置小图标
+
+	ShowWindow(SW_MINIMIZE);
+
+	CString com_port[255];
+	int ser_sum = 0;
+	if (auto_get_serial(com_port, &ser_sum))
+	{
+		for (int i = 0; i < ser_sum; i++)
+		{
+			comport_set.InsertString(i, com_port[i]);
+		}
+		comport_set.SetCurSel(0);
+		baudrate_set.SetCurSel(7);
+	}
+	else
+	{
+		comport_set.ResetContent();
+		baudrate_set.ResetContent();
+	}
+
+	// TODO:  在此添加额外的初始化代码
+
+	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
+}
+
+void CPED_FW_DownloadDlg::OnSysCommand(UINT nID, LPARAM lParam)
+{
+	if ((nID & 0xFFF0) == IDM_ABOUTBOX)
+	{
+		CAboutDlg dlgAbout;
+		dlgAbout.DoModal();
+	}
+	else
+	{
+		CDialogEx::OnSysCommand(nID, lParam);
+	}
+}
+
+// 如果向对话框添加最小化按钮，则需要下面的代码
+//  来绘制该图标。  对于使用文档/视图模型的 MFC 应用程序，
+//  这将由框架自动完成。
+
+void CPED_FW_DownloadDlg::OnPaint()
+{
+	if (IsIconic())
+	{
+		CPaintDC dc(this); // 用于绘制的设备上下文
+
+		SendMessage(WM_ICONERASEBKGND, reinterpret_cast<WPARAM>(dc.GetSafeHdc()), 0);
+
+		// 使图标在工作区矩形中居中
+		int cxIcon = GetSystemMetrics(SM_CXICON);
+		int cyIcon = GetSystemMetrics(SM_CYICON);
+		CRect rect;
+		GetClientRect(&rect);
+		int x = (rect.Width() - cxIcon + 1) / 2;
+		int y = (rect.Height() - cyIcon + 1) / 2;
+
+		// 绘制图标
+		dc.DrawIcon(x, y, m_hIcon);
+	}
+	else
+	{
+		CDialogEx::OnPaint();
+	}
+}
+
+//当用户拖动最小化窗口时系统调用此函数取得光标
+//显示。
+HCURSOR CPED_FW_DownloadDlg::OnQueryDragIcon()
+{
+	return static_cast<HCURSOR>(m_hIcon);
+}
+
+bool comport_flag = false;
+
+
+void CPED_FW_DownloadDlg::OnBnClickedButton1()
+{
+	// TODO:  在此添加控件通知处理程序代码
+	// TODO:  在此添加控件通知处理程序代码
+	CString Ports;
+	int baudrate;
+
+	UpdateData(TRUE);
+	comport_set.GetWindowText(Ports);
+	Ports = _T("\\\\.\\") + Ports;
+	if (Ports.GetLength() < 3)
+	{
+		cbox.AddString(_T("串口不存在！"));
+		return;
+	}
+	if (comport_flag == false)
+	{
+		CString tmpStr;
+		baudrate_set.GetWindowText(tmpStr);
+		baudrate = _wtoi(tmpStr);
+		if (com_open(Ports, baudrate)) //如果串口是打不开，则失败
+		{
+			cbox.AddString(_T("串口打开失败！"));
+			comport_flag = false;
+		}
+		else
+			comport_flag = true;
+		cbox.AddString(_T("打开串口成功"));
+	}
+	else
+	{
+		com_close();
+		comport_flag = false;
+		cbox.AddString(_T("关闭串口成功"));
+	}
+	if (comport_flag == true)
+	{
+		SetDlgItemText(IDC_BUTTON1, _T("关闭串口"));
+	}
+	else
+	{
+		SetDlgItemText(IDC_BUTTON1, _T("打开串口"));
+	}
+}
+
+CString sPath;
+
+void CPED_FW_DownloadDlg::OnBnClickedButton2()
+{
+	// TODO:  在此添加控件通知处理程序代码
+	CFileDialog dlg(true, NULL, _T("*.bin"), OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, _T("bin file(*.bin)"), this);
+	UpdateData(TRUE);
+	if (dlg.DoModal() == IDOK)
+	{
+		sPath = dlg.GetPathName();
+		cbox.AddString(sPath);
+		UpdateData(FALSE);
+	}
+}
+
+
+
+
+
+void CPED_FW_DownloadDlg::OnBnClickedButton3()
+{
+	// TODO:  在此添加控件通知处理程序代码
+	UpdateData(TRUE);
+	FILE *fpsource;
+	unsigned short crc;
+	unsigned char readbuf[204800] = { 0 };
+	unsigned long filelen;
+	if (comport_flag == false)
+	{
+		MessageBox(_T("请先打开串口！"));
+		return;
+	}
+	char pathname[1024];
+	for (int i = 0; i < sPath.GetLength(); i++)
+	{
+		pathname[i] = sPath.GetAt(i);
+	}
+	pathname[sPath.GetLength()] = 0;
+
+	if (fopen_s(&fpsource, pathname, "rb") != 0)
+	{
+		MessageBox(_T("固件不存在！"));
+		return;
+	}
+	cbox.AddString(_T("正在进行固件下载，请稍后......"));
+	this->RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+	fseek(fpsource, 0, SEEK_END);
+	filelen = ftell(fpsource);
+	fseek(fpsource, 0, SEEK_SET);
+	for (unsigned long i = 0; i < filelen; i++)
+	{
+		fscanf_s(fpsource, "%c", &readbuf[i]);
+	}
+	crc = crc16(readbuf, filelen);
+	readbuf[filelen] = (crc >> 8) & 0xff;
+	readbuf[filelen+1] = crc & 0xff;
+	filelen += 2;
+	u16 fwblock = ((filelen + 255) / 256) & 0xffff;
+	if (update_appfw(0xffff, readbuf, 0))
+	{
+		cbox.AddString(_T("固件下载失败！(Step1)"));
+		return;
+	}
+	cbox.AddString(_T("固件下载完成  00%"));
+	if (fwblock>1)
+	{
+		for (int i = 0; i < fwblock-1; i++)
+		{
+			if (update_appfw(fwblock - i - 1, &readbuf[i * 256], 256))
+			{
+				cbox.AddString(_T("固件下载失败！(Step2)"));
+				return;
+			};
+			CString tmppercent;
+			tmppercent.Format(_T("固件下载完成  %2d%%"), i * 100 / (fwblock-1));
+			int count = cbox.GetCount();
+			cbox.DeleteString(count-1);
+			cbox.AddString(tmppercent);
+			this->RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+		}
+	}
+	if (update_appfw(0, &readbuf[(fwblock - 1) * 256], filelen - (fwblock - 1) * 256))
+	{
+		cbox.AddString(_T("固件下载失败！(Step3)"));
+		return;
+	}
+	int count = cbox.GetCount();
+	cbox.DeleteString(count - 1);
+	cbox.AddString(_T("固件下载完成 100%"));
+	cbox.AddString(_T("固件下载成功！"));
+	UpdateData(FALSE);
+
+}
+
+
+void CPED_FW_DownloadDlg::OnBnClickedButton4()
+{
+	// TODO:  在此添加控件通知处理程序代码
+	cbox.ResetContent();
+	UpdateData(FALSE);
+}

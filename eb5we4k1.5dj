@@ -1,0 +1,256 @@
+#include "stdafx.h"
+#include "command.h"
+
+
+
+HANDLE hCom;
+
+u16 crc16(u8 *OriData, u32	len)
+{
+
+	u16 CRC = 0;
+	u16 tmpcrc;
+	u8 j, Tmp = 0;
+	u32 i;
+	for (i = 0; i<len; i++)
+	{
+		CRC ^= OriData[i];
+		for (j = 0; j<8; j++)
+		{
+			Tmp = CRC & 0x0001;
+			CRC = CRC >> 1;
+			if (Tmp)CRC = (CRC ^ 0xA001);
+		}
+	}
+	tmpcrc = (CRC & 0xff);
+	tmpcrc = (tmpcrc << 8) + ((CRC >> 8) & 0xff);
+	return CRC;
+
+}
+
+
+BOOL com_open(LPCWSTR COMx, int BaudRate)
+{
+	DCB dcb = { 0 };
+	hCom = CreateFile(COMx,
+		GENERIC_READ | GENERIC_WRITE,
+		0,
+		0,
+		OPEN_EXISTING,
+		0,//FILE_FLAG_OVERLAPPED,   //同步方式 或 重叠方式  
+		0
+		);
+
+	if (hCom == INVALID_HANDLE_VALUE)
+	{
+		DWORD dwError = GetLastError();
+		return 1;
+	}
+
+	dcb.DCBlength = sizeof(DCB);
+
+	if (!GetCommState(hCom, &dcb))
+	{
+		DWORD dwError = GetLastError();
+		return 1;
+	}
+
+	dcb.BaudRate = BaudRate;    //波特率  
+	dcb.ByteSize = 8;           //位数  
+	dcb.Parity = NOPARITY;      //奇偶检验  
+	dcb.StopBits = ONESTOPBIT;   //停止位数  
+
+	if (!SetCommState(hCom, &dcb))
+	{
+		DWORD dwError = GetLastError();
+		return 1;
+	}
+	if (!PurgeComm(hCom, PURGE_RXCLEAR))    
+		return 1;
+
+	SetupComm(hCom, 1024, 1024);
+	return 0;
+}
+
+
+
+void com_close(void)
+{
+	CloseHandle(hCom);
+}
+
+
+int read_data(void *OutBuf, int size)
+{
+	DWORD cnt = 0;
+	ReadFile(hCom, OutBuf, size, &cnt, 0);
+	return cnt;
+
+}
+
+int send_data(const void *Buf, int size)
+{
+	DWORD dw;
+	WriteFile(hCom, Buf, size, &dw, NULL);
+	return dw;
+}
+
+
+
+
+
+
+
+
+
+char hextoasc(u8 tmpdata)
+{
+	if ((tmpdata & 0x0f) > 9)
+		return (tmpdata + 0x37);
+	return (tmpdata + 0x30);
+}
+
+u8 asctohex(char tmpchr)
+{
+	if (tmpchr > '9')
+		return(tmpchr - 0x37);
+	return (tmpchr - 0x30);
+}
+
+
+BOOL send_command(u8 *Data, u16 dtalen)
+{
+	u8 lrc = 0;
+	u8 cmdbuf[4096];
+	u8 *pt;
+	u16 tmplen,lcrc;
+
+	PurgeComm(hCom, PURGE_RXCLEAR);
+	pt = cmdbuf;
+	*pt++ = 0x02;
+	*pt++ = ((dtalen + 1) >> 8) & 0xff;
+	*pt++ = (dtalen + 1)  & 0xff;
+	*pt++ = 0x00;
+	memcpy(pt, Data, dtalen);
+	pt += dtalen;
+	*pt++ = 0x03;
+	lcrc = crc16(cmdbuf, dtalen+5);
+	*pt++ = (lcrc >> 8) & 0xff;
+	*pt++ = lcrc & 0xff;
+	tmplen = dtalen + 7;
+	if (send_data(cmdbuf, tmplen) != tmplen)
+		return 1;
+	return 0;
+}
+
+BOOL rec_command(u8 *Data, u16 *dtalen)
+{
+	DWORD time1, time2;
+	u8 recbuf[4094];
+	u16 tmplen;
+	u8 tmpdata;
+	BOOL com_flag;
+	time1 = GetTickCount();
+	time2 = time1;
+	com_flag = 1;
+	do
+	{
+		time2 = GetTickCount();
+		if (read_data(&tmpdata, 1) == 1)
+		{
+			if (tmpdata == 0x02)
+			{
+				com_flag = 0;
+				break;
+			}
+		}
+
+	} while (time2 < (time1 + 5000));
+	if (com_flag)
+		return 1;
+	recbuf[0] = tmpdata;
+	time1 = GetTickCount();
+	time2 = time1;
+	com_flag = 1;
+	do
+	{
+		time2 = GetTickCount();
+		if (read_data(&tmpdata, 1) == 1)
+		{
+			com_flag = 0;
+			break;
+		}
+
+	} while (time2 < (time1 + 1000));
+	if (com_flag)
+		return 1;
+	recbuf[1] = tmpdata;
+	tmplen = tmpdata;
+	time1 = GetTickCount();
+	time2 = time1;
+	com_flag = 1;
+	do
+	{
+		time2 = GetTickCount();
+		if (read_data(&tmpdata, 1) == 1)
+		{
+			com_flag = 0;
+			break;
+		}
+
+	} while (time2 < (time1 + 1000));
+	if (com_flag)
+		return 1;
+	recbuf[2] = tmpdata;
+	tmplen = (tmplen<<8)+tmpdata;
+	for (int i = 0; i < (tmplen + 3); i++)
+	{
+		time1 = GetTickCount();
+		time2 = time1;
+		com_flag = 1;
+		do
+		{
+			time2 = GetTickCount();
+			if (read_data(&tmpdata, 1) == 1)
+			{
+				com_flag = 0;
+				break;
+			}
+		} while (time2 < (time1 + 1000));
+		if (com_flag)
+			return 1;
+		recbuf[i+3] = tmpdata;
+	}
+	if (crc16(recbuf, tmplen + 6))
+		return 1;
+	memcpy(Data, &recbuf[5], tmplen - 2);
+	*dtalen = tmplen - 2;
+	return 0;
+}
+
+BOOL update_appfw(u16 fwblock, u8 *fwdata, u32 length)
+{
+	u8 cmdbuf[1024];
+	u8 *pt;
+	u16 tmplen;
+	pt = cmdbuf;
+	*pt++ = 0xff;
+	*pt++ = (fwblock >> 8) & 0xff;
+	*pt++ = fwblock & 0xff;
+	if (length != 0)
+	{
+		memcpy(pt, fwdata, length);
+		pt += length;
+	}
+	if(send_command(cmdbuf, length + 3))
+		return 1;
+	if (rec_command(cmdbuf, &tmplen))
+	{
+		return 1;
+	}
+	if (cmdbuf[0] != 0)
+	{
+		return 1;
+	}
+	return 0;
+}
