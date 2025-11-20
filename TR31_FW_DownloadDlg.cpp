@@ -390,8 +390,10 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 					if (com_open(Ports, baudrate)) //如果串口是打不开，则失败
 					{
 						dispbox(_T("Failed to open device！\r\n"));
+						com_close();
 						comport_flag = false;
 						exist_flag = false;
+						SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
 						free(readbuf);
 						readbuf = NULL;
 						return;
@@ -407,6 +409,10 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 			}
 		}
 		else{
+			com_close();
+			comport_flag = false;
+			exist_flag = false;
+			SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
 			MessageBox(_T("Please open device first！"));
 			free(readbuf);
 			readbuf = NULL;
@@ -454,6 +460,10 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	fpsource = NULL;
 	if (read_iapversion(tmpver))
 	{
+		com_close();
+		comport_flag = false;
+		exist_flag = false;
+		SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
 		dispbox(_T("Failed to read firmware version！\r\n"));
 		free(readbuf);
 		readbuf = NULL;
@@ -508,6 +518,10 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	}
 	if (ret==1)
 	{
+		com_close();
+		comport_flag = false;
+		exist_flag = false;
+		SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
 		dispbox(_T("Failed to start firmware download！\r\n"));
 		free(readbuf);
 		readbuf = NULL;
