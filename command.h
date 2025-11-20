@@ -40,6 +40,8 @@ BOOL jump_iap(void);
 
 BOOL start_appupdate(u16 fwblock);
 
+BOOL start_iapupdate(u16 fwblock);
+
 #define HID_COMM 0
 #define COM_COMM 1
 

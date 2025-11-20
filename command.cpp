@@ -564,6 +564,31 @@ BOOL start_appupdate(u16 fwblock)
 	return 0;
 }
 
+BOOL start_iapupdate(u16 fwblock)
+{
+	u8 cmdbuf[1024];
+	u8 *pt;
+	u16 tmplen;
+	u16 cmdstate;
+	pt = cmdbuf;
+	*pt++ = 0xf9;
+	*pt++ = (fwblock>>8)&0xff;
+	*pt++ = fwblock&0xff;
+	if (send_command(cmdbuf, 3))
+		return 1;
+	if (rec_command(cmdbuf, &tmplen,5000))
+	{
+		return 1;
+	}
+	cmdstate = cmdbuf[0];
+	cmdstate = (cmdstate << 8) + cmdbuf[1];
+	if (cmdstate != 0)
+	{
+		return 1;
+	}
+	return 0;
+}
+
 BOOL read_iapversion(u8 *iapversion)
 {
 	u8 cmdbuf[1024];

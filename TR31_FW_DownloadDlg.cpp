@@ -491,7 +491,21 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	//dispbox(_T("IAPÌø×ª³É¹¦\r\n"));
 	dispbox(_T("Start firmware downloading...\r\n"));
 	u16 fwblock = ((filelen - 64) / 1024) & 0xffff;
-	ret = start_appupdate(fwblock);
+	if(flag_iap){
+		if(fwblock>64){
+			dispbox(_T("IAP file is too bigger!\r\n"));
+			free(readbuf);
+			readbuf = NULL;
+			com_close();
+			comport_flag = false;
+			exist_flag = false;
+			SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
+			return;
+		}
+		start_iapupdate(fwblock);
+	}else{
+		ret = start_appupdate(fwblock);
+	}
 	if (ret==1)
 	{
 		dispbox(_T("Failed to start firmware download£¡\r\n"));
@@ -767,7 +781,7 @@ void CPED_FW_DownloadDlg::OnEnChangeEdit1()
 	UpdateData(true);
 	CString tmpchar;
 	tmpchar = dispdata;
-	if (tmpchar == _T("Please do IAP download.\r\n"))
+	if (tmpchar == _T("Please do IAP download.\r\n")||tmpchar == _T("IAP.\r\n"))
 	{
 		CEdit *edit = (CEdit*)GetDlgItem(IDC_CHECK1);
 		edit->ShowWindow(TRUE);
