@@ -356,14 +356,62 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	//unsigned char readbuf[204800] = { 0 };
 	unsigned long filelen;
 	unsigned char tmpver[256];
+	int ret = 0;
+	do
+	{
 	readbuf = (unsigned char *)malloc(20480000);
 
 	if (comport_flag == false)
 	{
-		MessageBox(_T("Please open device first！"));
-		free(readbuf);
-		readbuf = NULL;
-		return;
+		if(ret == -1){
+			CString Ports;
+			int baudrate;
+
+			UpdateData(TRUE);
+			comport_set.GetWindowText(Ports);
+			curentport = Ports;
+			int nSel = comport_set.GetCurSel();
+			gSel = nSel;
+			if (Ports.GetAt(0) == _T('C'))
+			{
+				hid_com_flag = COM_COMM;
+				Ports = _T("\\\\.\\") + Ports;
+				if (Ports.GetLength() < 3)
+				{
+					dispbox(_T("The device doesn't exist！\r\n"));
+					return;
+				}
+				if (comport_flag == false)
+				{
+					CString tmpStr;
+					baudrate_set.GetWindowText(tmpStr);
+					baudrate = _wtoi(tmpStr);
+
+					if (com_open(Ports, baudrate)) //如果串口是打不开，则失败
+					{
+						dispbox(_T("Failed to open device！\r\n"));
+						comport_flag = false;
+						exist_flag = false;
+						free(readbuf);
+						readbuf = NULL;
+						return;
+					}
+					else
+					{
+						comport_flag = true;
+						exist_flag = true;
+						dispbox(_T("Open device successful！\r\n"));
+					}
+
+				}
+			}
+		}
+		else{
+			MessageBox(_T("Please open device first！"));
+			free(readbuf);
+			readbuf = NULL;
+			return;
+		}
 	}
 	exist_flag = true;
 	if (sPath.GetLength() == 0)
@@ -442,16 +490,23 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	//} while (time2 < (time1 + 2000));
 	//dispbox(_T("IAP跳转成功\r\n"));
 	dispbox(_T("Start firmware downloading...\r\n"));
-	u16 fwblock = ((filelen - 64) / 4096) & 0xffff;
-	u16 lost_block = (filelen - 64) - fwblock * 4096;
-	if (lost_block != 0)fwblock++;
-
-	if (start_appupdate(fwblock))
+	u16 fwblock = ((filelen - 64) / 1024) & 0xffff;
+	ret = start_appupdate(fwblock);
+	if (ret==1)
 	{
 		dispbox(_T("Failed to start firmware download！\r\n"));
 		free(readbuf);
 		readbuf = NULL;
 		return;
+	}else if(ret==-1){//重新建链
+		dispbox(_T("Firmware download will restart..\r\n"));
+		com_close();
+		comport_flag = false;
+		exist_flag = false;
+		free(readbuf);
+		readbuf = NULL;
+		Sleep(3000);
+		continue;
 	}
 	dispbox(_T("Start firmware download success!\r\n"));
 	if (flag_iap)
@@ -519,7 +574,7 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 		}
 		else
 		{
-			if (update_appfw(i+1, &readbuf[i * 4096], 4096))
+			if (update_appfw(i+1, &readbuf[i * 1024], 1024))
 			{
 				dispbox(_T("\r\nFailed to download firmware！(Step1)\r\n"));
 				free(readbuf);
@@ -586,6 +641,8 @@ void CPED_FW_DownloadDlg::OnBnClickedButton3()
 	exist_flag = false;
 	SetDlgItemText(IDC_BUTTON1, _T("Open Device"));
 	dispbox(_T("Close device successful！\r\n"));
+	break;
+	}while(1);
 	/*while (exist_flag == true)
 	{
 		MSG Msg;

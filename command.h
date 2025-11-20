@@ -20,7 +20,7 @@ int read_data(unsigned char *OutBuf, int size);
 
 BOOL send_command(u8 *Data, u16 dtalen);
 
-BOOL rec_command(u8 *Data, u16 *dtalen);
+BOOL rec_command(u8 *Data, u16 *dtalen,int timeout1);
 
 u16 crc16(u8 *OriData, u32	len);
 

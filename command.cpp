@@ -40,7 +40,7 @@ BOOL com_open(LPCWSTR COMx, int BaudRate)
 		0,
 		0,
 		OPEN_EXISTING,
-		0,//FILE_FLAG_OVERLAPPED,   //Í¬²½·½Ê½ »ò ÖØµþ·½Ê½  
+		0,//FILE_FLAG_OVERLAPPED,   //Í¬ï¿½ï¿½ï¿½ï¿½Ê½ ï¿½ï¿½ ï¿½Øµï¿½ï¿½ï¿½Ê½  
 		0
 		);
 
@@ -66,10 +66,10 @@ BOOL com_open(LPCWSTR COMx, int BaudRate)
 	SetCommTimeouts(hCom, &m_CommTimeouts5);
 
 
-	dcb.BaudRate = BaudRate;    //²¨ÌØÂÊ  
-	dcb.ByteSize = 8;           //Î»Êý  
-	dcb.Parity = NOPARITY;      //ÆæÅ¼¼ìÑé  
-	dcb.StopBits = ONESTOPBIT;   //Í£Ö¹Î»Êý  
+	dcb.BaudRate = BaudRate;    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½  
+	dcb.ByteSize = 8;           //Î»ï¿½ï¿½  
+	dcb.Parity = NOPARITY;      //ï¿½ï¿½Å¼ï¿½ï¿½ï¿½ï¿½  
+	dcb.StopBits = ONESTOPBIT;   //Í£Ö¹Î»ï¿½ï¿½  
 	dcb.fOutxCtsFlow = 0;					// Disable CTS monitoring
 	dcb.fOutxDsrFlow = 0;					// Disable DSR monitoring
 	dcb.fDtrControl = DTR_CONTROL_ENABLE;   // Enable DTR monitoring
@@ -201,7 +201,7 @@ BOOL send_command(u8 *Data, u16 dtalen)
 	return 0;
 }
 
-BOOL rec_command(u8 *Data, u16 *dtalen)
+BOOL rec_command(u8 *Data, u16 *dtalen,int timeout1)
 {
 	DWORD time1, time2;
 	u8 recbuf[4094];
@@ -223,7 +223,7 @@ BOOL rec_command(u8 *Data, u16 *dtalen)
 			}
 		}
 
-	} while (time2 < (time1 + 5000));
+	} while (time2 < (time1 + timeout1));
 	if (com_flag)
 		return 1;
 	recbuf[0] = tmpdata;
@@ -415,7 +415,7 @@ BOOL update_appfw(u16 fwblock, u8 *fwdata, u32 length)
 	}
 	if(send_command(cmdbuf, length + 3))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -440,7 +440,7 @@ BOOL finish_update_appfw(u8 *sigdata, u32 length)
 	pt += length;
 	if (send_command(cmdbuf, length + 1))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -465,7 +465,7 @@ BOOL finish_update_iapfw(u8* sigdata, u32 length)
 	pt += length;
 	if (send_command(cmdbuf, length + 1))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -495,7 +495,7 @@ BOOL update_iapfw(u16 fwblock, u8 *fwdata, u32 length)
 	}
 	if (send_command(cmdbuf, length + 3))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -518,7 +518,7 @@ BOOL jump_iap(void)
 	*pt++ = 0x23;
 	if (send_command(cmdbuf, 1))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -538,12 +538,20 @@ BOOL start_appupdate(u16 fwblock)
 	u16 tmplen;
 	u16 cmdstate;
 	pt = cmdbuf;
+	*pt++ = 0x19;
+	if (send_command(cmdbuf, 1))
+		return 1;
+	if(!rec_command(cmdbuf, &tmplen,100)){
+		return -1;
+	}
+	memset(cmdbuf,0,1024);
+	pt = cmdbuf;
 	*pt++ = 0x20;
 	*pt++ = (fwblock>>8)&0xff;
 	*pt++ = fwblock&0xff;
 	if (send_command(cmdbuf, 3))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
@@ -567,7 +575,7 @@ BOOL read_iapversion(u8 *iapversion)
 	*pt++ = 0x00;
 	if (send_command(cmdbuf, 2))
 		return 1;
-	if (rec_command(cmdbuf, &tmplen))
+	if (rec_command(cmdbuf, &tmplen,5000))
 	{
 		return 1;
 	}
